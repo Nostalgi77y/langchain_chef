@@ -101,6 +101,7 @@ async function send(){
                 </div>
               </article>
               <p class="safety">食品安全提示：{{result.safetyNote}}</p>
+              <details v-if="result.knowledgeSources?.length"><summary>查看知识库来源（{{result.knowledgeSources.length}}）</summary><div class="steps"><div v-for="s in result.knowledgeSources"><b>{{s.fileName}} · {{s.chunkId}} · {{Number(s.score).toFixed(3)}}</b><p>{{s.content}}</p></div></div></details>
             </div>
           </div>
         </template>

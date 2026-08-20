@@ -6,5 +6,16 @@ frontend/dist/
 .vscode/
 *.log
 backend/data/
+rag/.env
+rag/.venv/
+rag/chroma_db/*
+!rag/chroma_db/.gitkeep
+rag/chat_history/*
+!rag/chat_history/.gitkeep
+rag/data/*
+!rag/data/.gitkeep
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
 *.mv.db
 *.trace.db

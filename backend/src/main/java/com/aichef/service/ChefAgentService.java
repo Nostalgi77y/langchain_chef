@@ -27,20 +27,24 @@ public class ChefAgentService {
     private final Agent agent;
     private final ObjectMapper mapper;
     private final TavilySearchTool searchTool;
+    private final RagClient ragClient;
     private final ConversationService conversations;
     interface Agent { String chat(UserMessage message); }
-    public ChefAgentService(ChatModel model, TavilySearchTool tool, ObjectMapper mapper, ConversationService conversations) {
+    public ChefAgentService(ChatModel model, TavilySearchTool tool, RagClient ragClient, ObjectMapper mapper, ConversationService conversations) {
         this.agent = AiServices.builder(Agent.class).chatModel(model).tools(tool).systemMessageProvider(id -> SYSTEM).build();
         this.mapper = mapper;
         this.searchTool = tool;
+        this.ragClient = ragClient;
         this.conversations = conversations;
     }
     public ChefResponse analyze(String conversationId, String ingredientText, String preferences, MultipartFile image) throws Exception {
         if ((ingredientText == null || ingredientText.isBlank()) && (image == null || image.isEmpty())) throw new IllegalArgumentException("请提供食材清单或照片");
         String searchQuery = (ingredientText == null || ingredientText.isBlank() ? "家庭常见新鲜食材" : ingredientText.trim()) + " 菜谱 做法 营养";
+        RagClient.RagResult ragResult = ragClient.retrieve(searchQuery + " 食品安全 保存 搭配 " + safe(preferences));
         String searchEvidence = searchTool.webSearch(searchQuery);
         String prompt = "用户食材清单：" + safe(ingredientText) + "\n偏好与约束：" + safe(preferences)
                 + "\n本会话最近记忆（用于理解用户连续补充的食材与偏好）：\n" + conversations.recentMemory(conversationId)
+                + "\n私有 RAG 知识库证据（只使用与当前问题相关的内容；不足时不要强行引用）：\n" + ragResult.asPromptContext()
                 + "\nweb_search 已返回以下真实检索证据。只能使用其中真实存在的 sourceUrl 与 imageUrl；如照片识别出了清单未写的核心食材，可再次调用 webSearch。\n"
                 + searchEvidence + "\n请立即按既定流程执行。";
         List<Content> contents = new ArrayList<>(); contents.add(TextContent.from(prompt));
@@ -81,7 +85,9 @@ public class ChefAgentService {
                 isVerified(r.imageUrl(), searchEvidence) ? r.imageUrl() : "",
                 isVerified(r.sourceUrl(), searchEvidence) ? r.sourceUrl() : ""
         )).sorted(Comparator.comparing(ChefResponse.Recipe::totalScore, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
-        ChefResponse response = new ChefResponse(result.ingredients(), verified, result.safetyNote());
+        List<ChefResponse.KnowledgeSource> knowledgeSources = ragResult.documents().stream()
+                .map(d -> new ChefResponse.KnowledgeSource(d.fileName(), d.chunkId(), d.content(), d.score())).toList();
+        ChefResponse response = new ChefResponse(result.ingredients(), verified, result.safetyNote(), knowledgeSources);
         if (conversationId != null && !conversationId.isBlank()) conversations.saveTurn(conversationId, ingredientText, response);
         return response;
     }
