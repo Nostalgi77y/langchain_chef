@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8081}
   tomcat:
     max-swallow-size: 10MB
 spring:
@@ -19,10 +19,13 @@ spring:
       ddl-auto: update
     open-in-view: false
 chef:
+  integration:
+    service-token: ${CLOUD_MEAL_AI_SERVICE_TOKEN:}
   model:
     api-key: ${DASHSCOPE_API_KEY:}
     base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
-    name: ${CHEF_MODEL_NAME:qwen3.8-max}
+    name: ${CHEF_MODEL_NAME:qwen3.8-flash}
+    timeout-seconds: ${CHEF_MODEL_TIMEOUT_SECONDS:55}
   tavily-api-key: ${TAVILY_API_KEY:}
   image-model: ${CHEF_IMAGE_MODEL:wanx-v1}
   rag:
